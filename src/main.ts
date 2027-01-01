@@ -239,12 +239,8 @@ function restart() {
   notify('New game started')
 }
 button('reset').onclick = () => {
-  if (!match.last) {
-    restart()
-    return
-  }
   modal(
-    'Reset game?',
+    'Are you sure?',
     `<p>This clears the current game and its move history. Your environment and difficulty will stay the same.</p>
     <div class="dialog-actions"><button id="cancel">Cancel</button>
     <button class="primary" id="confirm">Reset game</button></div>`,

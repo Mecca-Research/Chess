@@ -23,6 +23,17 @@ async function start(page: Page, moves: string[] = [], difficulty = 5) {
   await expect(page.locator('#board')).toHaveAttribute('aria-busy', 'false')
 }
 
+test('reset asks for confirmation even before the first move', async ({ page }) => {
+  await start(page)
+  await square(page, 'e2').click()
+  await page.getByRole('button', { name: 'Reset', exact: true }).click()
+  const prompt = page.getByRole('dialog', { name: 'Are you sure?', exact: true })
+  await expect(prompt).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(prompt).toBeHidden()
+  await expect(square(page, 'e4')).toHaveClass(/target/)
+})
+
 test('switch all environments and levels during play, restore and reset', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -57,6 +68,7 @@ test('switch all environments and levels during play, restore and reset', async 
   await expect(page.locator('#level')).toHaveText('Level 10')
   expect(await history(page)).toEqual(moves)
   await page.locator('#reset').click()
+  await expect(page.getByRole('dialog', { name: 'Are you sure?', exact: true })).toBeVisible()
   await page.locator('#cancel').click()
   expect(await history(page)).toEqual(moves)
   await page.locator('#reset').click()

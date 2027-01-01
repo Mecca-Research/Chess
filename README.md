@@ -9,7 +9,7 @@ Play White against a computer opponent in nine environments. The game, engine, a
 - Click or tap a piece and its destination, drag a piece, or use the arrow keys and Enter. Escape clears a selection.
 - Choose an environment from the thumbnails or the arrows beneath the board. Choose **Computer** to change the level from 1 to 10. Both controls preserve your position and move history. Changing level during a search restarts only that search.
 - **Undo** returns to your previous turn. **Hint** draws a suggested move. **Moves** shows the score sheet and lets you download a PGN.
-- **Reset** starts a new game with your current settings. After the first move, you’ll be asked to confirm.
+- **Reset** always asks “Are you sure?” Choose **Cancel** to keep playing or **Reset game** to start over with your current settings.
 - **Settings** controls board angle, coordinates, legal move markers, animations and sound.
 
 One game and its preferences are saved to local storage in the current browser. Reloading restores the full sequence of moves, including a pending computer turn. Clearing site data removes the save.
