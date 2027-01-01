@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#050920" />
+    <title>Chess · Play against the computer</title>
+    <link rel="icon" href="./knight.svg" type="image/svg+xml" />
+    <link rel="preload" as="image" href="./scenes/city.webp" />
+    <script type="module" crossorigin src="./assets/index-d6Lj_mgl.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Dv1JLjRg.css">
+  </head>
+  <body>
+    <main id="game">
+      <div id="world" aria-hidden="true"></div>
+      <header>
+        <h1><img src="./knight.svg" alt="" />CHESS</h1>
+        <div class="utilities">
+          <button id="sound" title="Mute sound" aria-label="Mute sound">
+            <i data-icon="Volume2"></i>
+          </button>
+          <button id="screen" title="Full screen" aria-label="Full screen">
+            <i data-icon="Maximize"></i>
+          </button>
+          <button id="settings" title="Settings" aria-label="Settings">
+            <i data-icon="Settings"></i>
+          </button>
+        </div>
+      </header>
+      <div class="turn" role="status">
+        <span><b></b><strong id="turn">Your turn</strong></span>
+      </div>
+
+      <section class="stage" aria-label="Chess match">
+        <div
+          id="board"
+          role="group"
+          aria-label="Chessboard. Select a white piece, then its destination. Use arrow keys and Enter to play."
+          aria-busy="true"
+        ></div>
+
+        <button id="computer" class="player panel" aria-haspopup="dialog" title="Change difficulty">
+          <img class="portrait" src="./portrait-0.webp" alt="" />
+          <span class="identity">
+            <strong>Computer</strong>
+            <span class="difficulty"
+              ><i data-icon="ChartNoAxesColumnIncreasing"></i><span id="level">Level 5</span
+              ><i data-icon="ChevronDown"></i
+            ></span>
+            <span class="captures" id="taken-by-b"></span>
+          </span>
+        </button>
+        <div id="human" class="player panel">
+          <img class="portrait" src="./portrait-1.webp" alt="" />
+          <div class="identity">
+            <strong>You</strong>
+            <span class="side"><i data-icon="ChessPawn"></i> White</span>
+            <span class="captures" id="taken-by-w"></span>
+          </div>
+        </div>
+
+        <nav class="actions panel" aria-label="Game controls">
+          <button id="undo" disabled><i data-icon="Undo2"></i>Undo</button>
+          <button id="hint" aria-pressed="false"><i data-icon="Lightbulb"></i>Hint</button>
+          <button id="moves"><i data-icon="History"></i>Moves</button>
+          <hr />
+          <button id="reset"><i data-icon="RotateCcw"></i>Reset</button>
+        </nav>
+      </section>
+
+      <section id="environments" aria-label="Environments">
+        <div class="scene-title">
+          <button id="prev" aria-label="Previous environment"><i data-icon="ChevronLeft"></i></button>
+          <h2 id="scene-name" aria-live="polite">Cyberpunk City</h2>
+          <button id="next" aria-label="Next environment"><i data-icon="ChevronRight"></i></button>
+        </div>
+        <div id="scenes" class="panel"></div>
+      </section>
+      <div class="panel" id="toast" role="status" hidden></div>
+      <dialog class="panel" aria-labelledby="dialog-title">
+        <div class="dialog-head">
+          <h2 id="dialog-title"></h2>
+          <button id="close" aria-label="Close"><i data-icon="X"></i></button>
+        </div>
+        <div id="dialog-content"></div>
+      </dialog>
+    </main>
+  </body>
+</html>
