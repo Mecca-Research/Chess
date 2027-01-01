@@ -111,7 +111,11 @@ test('change strength during a search and prevent stale replies on undo or reset
 test('refresh while thinking, get a hint and undo with no duplicate moves', async ({ page }) => {
   await start(page, ['e4'])
   await page.reload()
-  await expect.poll(() => history(page), { timeout: 10000 }).toHaveLength(2)
+  // Shader compilation during a cold reload can delay the UI independently
+  // of the engine worker. Check the history once the restored turn is ready.
+  await expect(page.locator('#viewport')).toHaveAttribute('data-rendered', 'city')
+  await expect(page.locator('#turn')).toHaveText('Your turn')
+  expect(await history(page)).toHaveLength(2)
   await page.locator('#hint').click()
   await expect(page.locator('#toast')).toContainText('Hint ·')
   expect(await history(page)).toHaveLength(2)
