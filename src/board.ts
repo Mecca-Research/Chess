@@ -1,6 +1,7 @@
 import { SQUARES, type Move, type Square } from 'chess.js'
 import type { Match } from './game.ts'
 import { drawPieces, type Art, type Marks } from './pieces.ts'
+import type { Engine } from './webgl/render.ts'
 import { pieceNames } from './scenes.ts'
 import { Projection, surface, type Point } from './surface.ts'
 
@@ -24,6 +25,7 @@ export class Board {
   private focus: Square = 'e2'
   private origin?: { square: Square; at: Point; id: number }
   private art?: Art
+  private engine?: Engine
 
   onMove: (choices: Move[]) => void = () => {}
   onSelect: () => void = () => {}
@@ -32,11 +34,13 @@ export class Board {
     this.root = host
     this.match = match
     this.portrait.onchange = () => {
-      if (this.art) this.paint(this.art)
+      this.repaint()
     }
     new ResizeObserver(() => {
-      if (this.art && this.base.canvas.width !== this.resolution()) this.paint(this.art)
+      this.repaint()
     }).observe(host)
+    window.addEventListener('resize', () => this.repaint())
+    host.addEventListener('restore-view', () => this.repaint())
     this.base = canvas(host)
     this.foreground = canvas(host)
     for (const sq of SQUARES) {
@@ -80,7 +84,25 @@ export class Board {
     return Math.min(2400, Math.max(600, Math.round(this.root.clientWidth * devicePixelRatio * 1.7)))
   }
 
+  paint3D(engine: Engine) {
+    this.engine = engine
+    this.root.classList.toggle('static', engine.software)
+    this.art = undefined
+    this.view = new Projection(this.match.options.overhead, this.portrait.matches)
+    this.root.style.setProperty('--height', String(this.view.height))
+    engine.layout(this.root, this.view.height)
+    if (!engine.view.explore) this.placeCells(engine.view)
+    this.draw()
+  }
+
+  repaint() {
+    if (this.engine) this.paint3D(this.engine)
+    else if (this.art) this.paint(this.art)
+  }
+
   paint(art: Art) {
+    this.engine = undefined
+    this.root.classList.remove('static')
     this.art = art
     const { coordinates, overhead } = this.match.options
     this.view = new Projection(overhead, this.portrait.matches)
@@ -92,8 +114,13 @@ export class Board {
       ctx.scale(pixels / 1000, ctx.canvas.height / this.view.height)
     }
     surface(this.base, this.view, art.scene, coordinates, art.textures, art.background)
+    this.placeCells(this.view)
+    this.draw()
+  }
+
+  private placeCells(view: { square: (s: Square) => Point[] }) {
     this.cells.forEach((cell, sq) => {
-      const points = this.view.square(sq)
+      const points = view.square(sq)
       const top = points[0].y
       const bottom = points[2].y
       const xs = points.map((p) => p.x)
@@ -110,7 +137,6 @@ export class Board {
           ')',
       })
     })
-    this.draw()
   }
 
   refresh(move?: Move) {
@@ -122,7 +148,12 @@ export class Board {
       cell.classList.toggle('own', piece?.color === 'w')
     })
     this.root.classList.toggle('active', this.match.chess.turn() === 'w' && !this.match.outcome)
-    if (!move || !this.match.options.motion || matchMedia('(prefers-reduced-motion: reduce)').matches)
+    if (
+      !move ||
+      this.engine?.software ||
+      !this.match.options.motion ||
+      matchMedia('(prefers-reduced-motion: reduce)').matches
+    )
       return
     const start = performance.now()
     const step = (now: number) => {
@@ -151,6 +182,14 @@ export class Board {
   }
 
   private draw() {
+    if (this.engine?.software) {
+      this.root.classList.toggle('guides', this.match.options.targets)
+      this.cells.forEach((cell, sq) => {
+        cell.classList.toggle('picked', sq === this.marks.selected)
+        cell.classList.toggle('over', sq === this.marks.hover)
+      })
+    }
+    if (this.engine) this.engine.refresh(this.marks)
     if (this.art) drawPieces(this.foreground, this.view, this.match, this.art, this.marks)
   }
 
@@ -209,6 +248,11 @@ export class Board {
   // Accept clicks on its head without stealing a legal destination.
   private hit(square: Square, e: MouseEvent) {
     if (square[1] === '1' || this.marks.targets.some((m) => m.to === square)) return square
+    if (this.engine) {
+      const rect = this.cells.get(square)!.getBoundingClientRect()
+      if (e.clientY < rect.top + rect.height * 0.56) return square
+      return this.engine.hit(square, e)
+    }
     const below = (square[0] + (Number(square[1]) - 1)) as Square
     const piece = this.match.chess.get(below)
     if (!piece || (piece.color === 'b' && !this.marks.targets.some((m) => m.to === below))) return square

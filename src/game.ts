@@ -6,6 +6,7 @@ export const storageKey = 'chess.match.v1'
 export const defaults = {
   scene: 'city',
   level: 5,
+  quality: 1,
   sound: true,
   coordinates: true,
   targets: true,
@@ -64,6 +65,7 @@ export class Match {
     try {
       const { moves, options } = JSON.parse(saved)
       if (scenes.some((s) => s.id === options.scene)) match.options.scene = options.scene
+      if ([0, 1, 2].includes(options.quality)) match.options.quality = options.quality
       if (Number.isInteger(options.level) && options.level >= 1 && options.level <= 10) {
         match.options.level = options.level
       }

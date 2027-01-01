@@ -2,6 +2,7 @@
 
 Run from the project root in background mode. Pass finish names after --
 to render only a subset, for example -- cyan pink.
+Use -- glb for the real-time mesh set.
 """
 
 import sys
@@ -13,6 +14,8 @@ import numpy as np
 
 if not bpy.app.background:
     raise RuntimeError("Run this script with Blender's --background flag.")
+names = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+realtime = names == ["glb"]
 output = Path(__file__).resolve().parent.parent / "public" / "pieces"
 output.mkdir(parents=True, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -162,6 +165,7 @@ def finish(obj, mat=body, smooth=True, bevel=None, sub=0):
     if sub:
         m = obj.modifiers.new("Carved", "SUBSURF")
         m.render_levels = sub
+        m.levels = 1
     return obj
 
 
@@ -175,13 +179,17 @@ def mesh(verts, faces, mat=body, smooth=True, bevel=None, sub=0):
 
 
 def sphere(x, y, z, r, mat=body, k=(1, 1, 1)):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=28, radius=r, location=(x, y, z))
+    bpy.ops.mesh.primitive_uv_sphere_add(
+        segments=32 if realtime else 48, ring_count=18 if realtime else 28, radius=r, location=(x, y, z)
+    )
     o = bpy.context.object
     o.scale = k
     return finish(o, mat)
 
 
 def lathe(profile, mat=body, n=96, wave=0):
+    if realtime:
+        n = 48 if wave else 40
     verts = []
     faces = []
     for j, (z, r) in enumerate(profile):
@@ -200,7 +208,11 @@ def lathe(profile, mat=body, n=96, wave=0):
 
 def ring(z, r, t, m=trim):
     bpy.ops.mesh.primitive_torus_add(
-        location=(X, 0, z), major_radius=r, minor_radius=t, major_segments=80, minor_segments=14
+        location=(X, 0, z),
+        major_radius=r,
+        minor_radius=t,
+        major_segments=40 if realtime else 80,
+        minor_segments=8 if realtime else 14,
     )
     return finish(bpy.context.object, m)
 
@@ -248,7 +260,7 @@ def base(k=1):
             ]
         ]
     )
-    band(0.057 * k, 0.369 * k, 0.014 * k, rim)
+    band(0.057 * k, 0.369 * k, (0.019 if realtime else 0.014) * k, rim)
     ring(0.103 * k, 0.339 * k, 0.007 * k)
     band(0.232 * k, 0.261 * k, 0.009 * k)
     ring(0.248 * k, 0.237 * k, 0.008 * k, body)
@@ -300,7 +312,7 @@ def shaft(h, k=1, wave=0):
         ],
         body,
         96,
-        wave,
+        0.018 if realtime else wave,
     )
 
 
@@ -391,7 +403,7 @@ def queen():
     # scalloped crown
     verts = []
     faces = []
-    n = 144
+    n = 108 if realtime else 144
     for j, (z, r, t) in enumerate(
         [
             (0.94, 0.146, 0),
@@ -504,7 +516,7 @@ def bishop():
 def loft(rows, mat=body):
     verts = []
     faces = []
-    n = 32
+    n = 14 if realtime else 32
     for j, (x, y, z, width, depth) in enumerate(rows):
         for i in range(n):
             a = 2 * pi * i / n
@@ -593,8 +605,29 @@ def knight():
 
 
 for i, shape in enumerate([pawn, knight, bishop, rook, queen, king]):
-    X = i - 2.5
+    X = 0 if realtime else i - 2.5
+    previous = set(s.objects)
     shape()
+    if realtime:
+        # Keep one indexed mesh per piece. Three mask channels identify
+        # luminous bands, turned metal trim and dark eye/nose details.
+        parts = [o for o in s.objects if o not in previous and not o.hide_render]
+        bpy.ops.object.select_all(action="DESELECT")
+        for obj in parts:
+            obj.select_set(True)
+        bpy.context.view_layer.objects.active = parts[0]
+        bpy.ops.object.convert(target="MESH")
+        for obj in parts:
+            mat = obj.data.materials[0]
+            mask = (float(mat == rim), float(mat == trim), float(mat == detail), 1.0)
+            obj.data.materials.clear()
+            colors = obj.data.color_attributes.new(name="Color", type="BYTE_COLOR", domain="POINT")
+            colors.data.foreach_set("color", list(mask) * len(colors.data))
+        bpy.ops.object.join()
+        merged = bpy.context.object
+        merged.name = shape.__name__
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        print("Mesh", merged.name, len(merged.data.vertices))
 
 
 def settype(mode, c, accent):
@@ -643,8 +676,22 @@ configs = {
     "porcelain": ("classic", "eeeeef", "eccb87"),
     "slate": ("classic", "15243c", "7f8ba1"),
 }
-names = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
-for name in names or configs:
+if realtime:
+    target = output.parent / "models" / "neon.glb"
+    target.parent.mkdir(exist_ok=True)
+    bpy.ops.export_scene.gltf(
+        filepath=str(target),
+        export_format="GLB",
+        use_renderable=True,
+        export_materials="NONE",
+        export_vertex_color="ACTIVE",
+        export_texcoords=False,
+        export_cameras=False,
+        export_lights=False,
+        export_yup=True,
+    )
+
+for name in [] if realtime else names or configs:
     s.cycles.samples = 64 if name in ["cyan", "pink", "clear", "amber"] else 36
     settype(*configs[name])
     s.render.filepath = str(output / (name + ".webp"))

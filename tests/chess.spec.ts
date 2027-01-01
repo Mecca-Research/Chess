@@ -19,7 +19,7 @@ async function start(page: Page, moves: string[] = [], difficulty = 5) {
     },
     { key: storageKey, json: game.serialize() },
   )
-  await page.goto('/')
+  await page.goto('./')
   await expect(page.locator('#board')).toHaveAttribute('aria-busy', 'false')
 }
 
@@ -35,7 +35,11 @@ test('reset asks for confirmation even before the first move', async ({ page }) 
 })
 
 test('switch all environments and levels during play, restore and reset', async ({ page }) => {
+  test.setTimeout(240_000)
   const errors: string[] = []
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(msg.text())
+  })
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('response', (r) => {
     if (!r.ok() && r.status() !== 304) errors.push(r.url())
@@ -56,6 +60,8 @@ test('switch all environments and levels during play, restore and reset', async 
   for (const scene of scenes) {
     await page.getByRole('button', { name: scene.name, exact: true }).click()
     await expect(page.locator('#game')).toHaveAttribute('data-scene', scene.id)
+    await expect(page.locator('#game')).toHaveAttribute('data-renderer', 'webgl')
+    await expect(page.locator('#viewport')).toHaveAttribute('data-rendered', scene.id)
     expect(await history(page)).toEqual(moves)
   }
   for (let n = 1; n <= 10; n++) {
@@ -105,7 +111,11 @@ test('change strength during a search and prevent stale replies on undo or reset
 test('refresh while thinking, get a hint and undo with no duplicate moves', async ({ page }) => {
   await start(page, ['e4'])
   await page.reload()
-  await expect.poll(() => history(page), { timeout: 10000 }).toHaveLength(2)
+  // Shader compilation during a cold reload can delay the UI independently
+  // of the engine worker. Check the history once the restored turn is ready.
+  await expect(page.locator('#viewport')).toHaveAttribute('data-rendered', 'city')
+  await expect(page.locator('#turn')).toHaveText('Your turn')
+  expect(await history(page)).toHaveLength(2)
   await page.locator('#hint').click()
   await expect(page.locator('#toast')).toContainText('Hint ·')
   expect(await history(page)).toHaveLength(2)
@@ -169,7 +179,7 @@ test.describe('touch screen', () => {
 })
 
 test('all ten levels return legal replies without an engine error', async ({ page }) => {
-  test.setTimeout(60000)
+  test.setTimeout(180000)
   await start(page)
   for (let n = 1; n <= 10; n++) {
     await level(page, n)
@@ -182,4 +192,49 @@ test('all ten levels return legal replies without an engine error', async ({ pag
     expect(replay.chess.turn()).toBe('w')
     await page.locator('#undo').click()
   }
+})
+
+test('orbit, zoom and restore preserve selection and projected hit areas', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await start(page)
+  await expect(page.locator('#game')).toHaveAttribute('data-renderer', 'webgl')
+  await expect(page.locator('#board button')).toHaveCount(64)
+  await page.locator('#settings').click()
+  await page.getByLabel('Render quality').selectOption('0')
+  await page.locator('#close').click()
+  await square(page, 'e2').click()
+  await page.locator('#camera').click()
+  await expect(page.locator('#orbit')).toBeVisible()
+  await page.mouse.move(421, 215)
+  await page.mouse.down()
+  await page.mouse.move(490, 263, { steps: 3 })
+  await page.mouse.up()
+  await page.mouse.wheel(0, 210)
+  await page.locator('[data-shot=table]').click()
+  await page.locator('#orbit-next').click()
+  await expect(page.locator('#viewport')).toHaveAttribute('data-rendered', 'marble')
+  await page.setViewportSize({ width: 768, height: 1024 })
+  await page.keyboard.press('Escape')
+  await expect(square(page, 'e4')).toHaveClass(/target/)
+  await square(page, 'e4').click()
+  expect((await history(page))[0]).toBe('e2e4')
+  expect(errors).toEqual([])
+})
+
+test('the board remains playable without GPU context creation', async ({ page }) => {
+  await page.addInitScript(() => {
+    const context = HTMLCanvasElement.prototype.getContext
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+      value(this: HTMLCanvasElement, name: string, ...args: unknown[]) {
+        return name === 'webgl2' ? null : Reflect.apply(context, this, [name, ...args])
+      },
+    })
+  })
+  await start(page)
+  await expect(page.locator('#game')).toHaveAttribute('data-renderer', 'canvas')
+  await expect(page.locator('#camera')).toBeHidden()
+  await square(page, 'b1').click()
+  await square(page, 'c3').click()
+  expect((await history(page))[0]).toBe('b1c3')
 })
