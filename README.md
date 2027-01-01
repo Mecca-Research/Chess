@@ -2,9 +2,11 @@
 
 Play White against a computer opponent in nine environments. The game, engine, artwork and fonts run in your browser. No account or API key is required.
 
-![A game of chess in Cyberpunk City with cyan and pink glass pieces](docs/chess.webp)
-
 ## Play
+
+**[Play Chess in your browser](https://mecca-research.github.io/Chess/)** · [GitHub Pages deployment status](https://github.com/Mecca-Research/Chess/actions/workflows/pages/pages-build-deployment)
+
+[![Launch Chess in Cyberpunk City with cyan and pink glass pieces](docs/chess.webp)](https://mecca-research.github.io/Chess/)
 
 - Click or tap a piece and its destination, drag a piece, or use the arrow keys and Enter. Escape clears a selection.
 - Choose an environment from the thumbnails or the arrows beneath the board. Choose **Computer** to change the level from 1 to 10. Both controls preserve your position and move history. Changing level during a search restarts only that search.
@@ -38,6 +40,17 @@ npm run dev
 ```
 
 Open the address printed by Vite. To test the production build, run `npm run build` followed by `npm run preview`. The contents of `dist/` can be served by a static HTTP server that supports WebAssembly.
+
+## Publish to GitHub Pages
+
+GitHub Pages serves the root of the `gh-pages` branch. To publish a new version, run these commands from an up-to-date checkout of `main` with push access to the repository.
+
+```sh
+npm ci
+npm test
+npm run build
+npx gh-pages@6.3.0 --dist dist --nojekyll
+```
 
 ## Verify
 
