@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChartNoAxesColumnIncreasing,
+  Camera,
   Volume2,
   VolumeX,
   Settings,
@@ -24,11 +25,12 @@ import {
   createElement,
   type IconNode,
 } from 'lucide'
+import { qualityLabels } from './webgl/quality.ts'
 import { Board } from './board.ts'
 import { Match, storageKey } from './game.ts'
 import { Opponent, levels } from './opponent.ts'
-import { imageUrl, pieceNames, scenes } from './scenes.ts'
-import { loadArt, type Art } from './pieces.ts'
+import { pieceNames, scenes } from './scenes.ts'
+import { loadArt } from './pieces.ts'
 import { enableSound, knock } from './audio.ts'
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!
@@ -46,6 +48,7 @@ const icons: Record<string, IconNode> = {
   ChevronRight,
   ChevronLeft,
   ChartNoAxesColumnIncreasing,
+  Camera,
   Volume2,
   Settings,
   ChessPawn,
@@ -79,7 +82,19 @@ const opponent = new Opponent()
 const game = $('#game')
 const dialog = $<HTMLDialogElement>('dialog')
 const content = $('#dialog-content')
-let art: Art | undefined
+let fallback = false
+function useCanvas() {
+  if (fallback) return
+  fallback = true
+  void engine.then((api) => api?.dispose())
+  void switchScene(active)
+}
+const engine = import('./webgl/render.ts')
+  .then((module) => module.createRenderer(game, match, useCanvas))
+  .catch((error) => {
+    console.warn(error)
+    return undefined
+  })
 let hintActive = false
 let noticeTimeout = 0
 
@@ -374,10 +389,32 @@ button('settings').onclick = () => {
         if (options.sound) enableSound()
         updateSound()
       }
-      if (art) board.paint(art)
+      board.repaint()
       save()
     }
     content.append(control)
+  }
+  if (game.dataset.renderer === 'webgl') {
+    const graphics = document.createElement('label')
+    graphics.className = 'quality'
+    const select = document.createElement('select')
+    select.ariaLabel = 'Render quality'
+    for (const [index, label] of qualityLabels.entries()) select.add(new Option(label, String(index)))
+    select.value = String(options.quality)
+    const size = document.createElement('small')
+    function dimensions() {
+      const canvas = $<HTMLCanvasElement>('#viewport')
+      size.textContent = canvas.width + ' × ' + canvas.height
+    }
+    dimensions()
+    select.onchange = () => {
+      options.quality = Number(select.value)
+      board.repaint()
+      dimensions()
+      save()
+    }
+    graphics.append('Render quality', size, select)
+    content.append(graphics)
   }
 }
 
@@ -390,7 +427,7 @@ const thumbnails = scenes.map((scene, index) => {
   tile.ariaLabel = scene.name
   const image = new Image()
   image.alt = ''
-  image.src = imageUrl('scenes', scene.id)
+  image.src = import.meta.env.BASE_URL + 'thumbs/' + scene.id + '.webp'
   image.draggable = false
   tile.append(image)
   tile.onclick = () => void switchScene(index)
@@ -404,16 +441,18 @@ async function switchScene(index: number) {
   active = (index + scenes.length) % scenes.length
   const scene = scenes[active]
   try {
-    const next = await loadArt(scene)
+    const api = fallback ? undefined : await engine
+    await api?.prepare(scene)
+    const art = api ? undefined : await loadArt(scene)
     // Group board, background, and materials into one atomic change. Never
     // paint a late response after a player has selected a different scene.
     if (ticket !== request) return
-    art = next
     options.scene = scene.id
     game.dataset.scene = scene.id
     game.style.setProperty('--player-light', scene.colors[0])
     game.style.setProperty('--opponent-light', scene.colors[1])
     $('#scene-name').textContent = scene.name
+    $('#orbit-name').textContent = scene.name
     thumbnails.forEach((tile, i) => (tile.ariaPressed = String(i === active)))
     const tile = thumbnails[active]
     gallery.scrollTo({
@@ -421,23 +460,36 @@ async function switchScene(index: number) {
       behavior:
         options.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant',
     })
-    if (world.children.length > 1) world.firstChild?.remove()
-    world.append(art.background)
-    board.paint(art)
+    if (api) {
+      game.dataset.renderer = 'webgl'
+      board.paint3D(api)
+      button('camera').hidden = false
+    } else if (art) {
+      game.dataset.renderer = 'canvas'
+      if (world.children.length > 1) world.firstChild?.remove()
+      world.append(art.background)
+      board.paint(art)
+    }
     $('#board').ariaBusy = 'false'
+    $('#loading').hidden = true
     save()
   } catch (error) {
     if (ticket !== request) return
+    if (!fallback) {
+      console.warn(error)
+      useCanvas()
+      return
+    }
     console.error(error)
     notify('Unable to load this environment. Choose another or try again.')
   }
 }
 
-button('prev').onclick = () => void switchScene(active - 1)
-button('next').onclick = () => void switchScene(active + 1)
+button('orbit-prev').onclick = button('prev').onclick = () => void switchScene(active - 1)
+button('orbit-next').onclick = button('next').onclick = () => void switchScene(active + 1)
 void switchScene(active)
 void document.fonts.ready.then(() => {
-  if (art) board.paint(art)
+  board.repaint()
 })
 updateSound()
 updateStatus()

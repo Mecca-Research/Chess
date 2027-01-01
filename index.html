@@ -6,14 +6,18 @@
     <meta name="theme-color" content="#050920" />
     <title>Chess · Play against the computer</title>
     <link rel="icon" href="./knight.svg" type="image/svg+xml" />
-    <link rel="preload" as="image" href="./scenes/city.webp" />
+    <link rel="preload" as="fetch" href="./models/neon.glb" crossorigin />
   </head>
   <body>
     <main id="game">
+      <div id="loading" role="status"><img src="./knight.svg" alt="" />Loading board…</div>
       <div id="world" aria-hidden="true"></div>
       <header>
         <h1><img src="./knight.svg" alt="" />CHESS</h1>
         <div class="utilities">
+          <button id="camera" title="Explore in 3D" aria-label="Explore in 3D" hidden>
+            <i data-icon="Camera"></i><span>3D view</span>
+          </button>
           <button id="sound" title="Mute sound" aria-label="Mute sound">
             <i data-icon="Volume2"></i>
           </button>
@@ -74,6 +78,20 @@
         </div>
         <div id="scenes" class="panel"></div>
       </section>
+      <nav id="orbit" aria-label="Explore in 3D" hidden>
+        <section class="panel scene-title">
+          <button id="orbit-prev" aria-label="Previous world"><i data-icon="ChevronLeft"></i></button>
+          <strong id="orbit-name" aria-live="polite"></strong>
+          <button id="orbit-next" aria-label="Next world"><i data-icon="ChevronRight"></i></button>
+        </section>
+        <p>Drag to orbit · Scroll or pinch to zoom</p>
+        <div class="panel">
+          <button data-shot="king">King</button>
+          <button data-shot="table">Table</button>
+          <button data-shot="side">Rank</button>
+          <button id="play">Back to game</button>
+        </div>
+      </nav>
       <div class="panel" id="toast" role="status" hidden></div>
       <dialog class="panel" aria-labelledby="dialog-title">
         <div class="dialog-head">

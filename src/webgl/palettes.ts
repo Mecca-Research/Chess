@@ -1,0 +1,193 @@
+import { Color, Vector3 } from 'three'
+
+export type Finish = 'crystal' | 'glow' | 'frost' | 'metal' | 'ivory' | 'wood' | 'obsidian'
+export type Style = {
+  id: string
+  ivory: [string, Finish]
+  ebony: [string, Finish]
+  lights: [string, string]
+  tiles: [string, string]
+  rail: string
+  horizon: string
+  zenith: string
+  ground: string
+  sun: string
+  haze: number
+  metallic: number
+  mirror: number
+  bloom: number
+  grit: number
+}
+export const styles: Record<string, Style> = {
+  city: {
+    id: 'city',
+    ivory: ['#00c4f8', 'crystal'],
+    ebony: ['#ff1468', 'crystal'],
+    lights: ['#00edff', '#ff1269'],
+    tiles: ['#406188', '#081124'],
+    rail: '#1c273c',
+    zenith: '#05071b',
+    horizon: '#38216f',
+    ground: '#0e1029',
+    sun: '#5785ff',
+    haze: 0.021,
+    metallic: 0.87,
+    mirror: 0.25,
+    bloom: 0.15,
+    grit: 0.12,
+  },
+  marble: {
+    id: 'marble',
+    ivory: ['#ff9328', 'crystal'],
+    ebony: ['#2457df', 'crystal'],
+    lights: ['#ffb049', '#437fff'],
+    tiles: ['#fcf7eb', '#171625'],
+    rail: '#cb9245',
+    zenith: '#1a1421',
+    horizon: '#563630',
+    ground: '#0d0911',
+    sun: '#ffbd72',
+    haze: 0.019,
+    metallic: 0.92,
+    mirror: 0.23,
+    bloom: 0.105,
+    grit: 0.08,
+  },
+  glow: {
+    id: 'glow',
+    ivory: ['#12ffbf', 'glow'],
+    ebony: ['#fe142d', 'glow'],
+    lights: ['#12ffbf', '#ff1430'],
+    tiles: ['#27454c', '#010811'],
+    rail: '#131717',
+    zenith: '#01020a',
+    horizon: '#041118',
+    ground: '#000105',
+    sun: '#40505a',
+    haze: 0.031,
+    metallic: 0.95,
+    mirror: 0.34,
+    bloom: 0.235,
+    grit: 0.03,
+  },
+  ice: {
+    id: 'ice',
+    ivory: ['#c0f8ff', 'frost'],
+    ebony: ['#154fce', 'crystal'],
+    lights: ['#7df9ff', '#5090ff'],
+    tiles: ['#a6d5ea', '#174777'],
+    rail: '#4783b1',
+    zenith: '#020829',
+    horizon: '#327da2',
+    ground: '#223968',
+    sun: '#7ac6ff',
+    haze: 0.01,
+    metallic: 0.38,
+    mirror: 0.16,
+    bloom: 0.1,
+    grit: 0.44,
+  },
+  alps: {
+    id: 'alps',
+    ivory: ['#fff1d2', 'ivory'],
+    ebony: ['#243353', 'obsidian'],
+    lights: ['#fdcf97', '#9dbbff'],
+    tiles: ['#c2aa91', '#373442'],
+    rail: '#91633a',
+    zenith: '#254473',
+    horizon: '#fca576',
+    ground: '#29354a',
+    sun: '#ffb17d',
+    haze: 0.012,
+    metallic: 0.75,
+    mirror: 0.15,
+    bloom: 0.093,
+    grit: 0.3,
+  },
+  sky: {
+    id: 'sky',
+    ivory: ['#fff2de', 'ivory'],
+    ebony: ['#294fae', 'metal'],
+    lights: ['#ffdda7', '#668bff'],
+    tiles: ['#ffcda1', '#2d4484'],
+    rail: '#e7ae6c',
+    zenith: '#3379cd',
+    horizon: '#ffb390',
+    ground: '#5f5484',
+    sun: '#ffca7c',
+    haze: 0.006,
+    metallic: 0.83,
+    mirror: 0.18,
+    bloom: 0.093,
+    grit: 0.06,
+  },
+  noir: {
+    id: 'noir',
+    ivory: ['#edf5ff', 'crystal'],
+    ebony: ['#434550', 'obsidian'],
+    lights: ['#ffffff', '#98a1b2'],
+    tiles: ['#dedeee', '#080817'],
+    rail: '#737686',
+    zenith: '#030511',
+    horizon: '#303243',
+    ground: '#0c0c16',
+    sun: '#ffffff',
+    haze: 0.032,
+    metallic: 0.97,
+    mirror: 0.34,
+    bloom: 0.115,
+    grit: 0.04,
+  },
+  royal: {
+    id: 'royal',
+    ivory: ['#ffb946', 'metal'],
+    ebony: ['#8330b5', 'metal'],
+    lights: ['#ffc34e', '#c452ff'],
+    tiles: ['#e4b56b', '#3e1748'],
+    rail: '#daa551',
+    zenith: '#371e63',
+    horizon: '#f39073',
+    ground: '#331f44',
+    sun: '#ffaf4a',
+    haze: 0.015,
+    metallic: 0.86,
+    mirror: 0.17,
+    bloom: 0.105,
+    grit: 0.27,
+  },
+  space: {
+    id: 'space',
+    ivory: ['#ffe0ae', 'ivory'],
+    ebony: ['#592820', 'wood'],
+    lights: ['#ffb77f', '#9984fc'],
+    tiles: ['#f3c187', '#67331e'],
+    rail: '#874223',
+    zenith: '#04071b',
+    horizon: '#282454',
+    ground: '#15152b',
+    sun: '#9cbdff',
+    haze: 0.002,
+    metallic: 0.28,
+    mirror: 0.097,
+    bloom: 0.15,
+    grit: 0.34,
+  },
+}
+
+export function palette(s: Style) {
+  return {
+    uLight: { value: new Color(s.lights[0]) },
+    uDark: { value: new Color(s.lights[1]) },
+    uWhite: { value: new Color(s.tiles[0]) },
+    uBlack: { value: new Color(s.tiles[1]) },
+    uRail: { value: new Color(s.rail) },
+    uZenith: { value: new Color(s.zenith) },
+    uHorizon: { value: new Color(s.horizon) },
+    uGround: { value: new Color(s.ground) },
+    uSun: { value: new Color(s.sun) },
+    uSunDir: { value: new Vector3(0.55, 0.22, -1).normalize() },
+    uHaze: { value: s.haze },
+    uTime: { value: 0 },
+  }
+}
+export type Palette = ReturnType<typeof palette>
